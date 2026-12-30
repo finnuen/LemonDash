@@ -33,9 +33,9 @@ its throwaway profile when done.
 Writes `build/LemonDash_v<version>.zip` and the unpacked mirror
 `build/LemonDash/` (refresh the *Load unpacked* folder this way, then Reload
 on the extensions page). Version lives only in `extension/manifest.json`
-(currently `1.0`, the first release; bump the second digit by hand on each
-prompt that changes the program — same convention as the other browser
-extensions here, no auto-bump). The settings panels read the version from
+(currently `1.1`; bump the second digit by hand on each prompt that changes
+the program — same convention as the other browser extensions here, no
+auto-bump). The settings panels read the version from
 `chrome.runtime.getManifest()` beside a *Releases* link, so nothing hardcodes
 it a second time.
 
@@ -116,11 +116,14 @@ Panel/dropdown surfaces open only after that; storage changes resync live.
    so the outside-click dismisser uses `e.composedPath()` — clicking a
    category pill must never close the panel.
 3. **The grip handle is a drag handle, not a button**, and expand/collapse
-   pivots on it (right edge stays fixed across the toggle) — including while
-   the gear panel or dropdown is open: the root stays pinned wide, the
-   collapsed pill aligns to its right edge, and opening/closing the surface
-   from a collapsed pill grows/shrinks the root leftward so the grip does
-   not move. The collapsed pill keeps the expanded bar's padding and height
+   pivots on it (right edge stays fixed across the toggle). The gear panel
+   and dropdown are absolutely positioned overlays anchored to the bar, never
+   part of its layout box: opening, closing or dismissing them must not change
+   the bar's rect, `liveBar.x/y`, or write per-site state. Only a drag, the
+   reset button, or an explicit expand/collapse toggle may write position; an
+   overlay only repositions itself (below the bar, or above when there is more
+   room) and follows the bar on resize or drag. The collapsed pill keeps the
+   expanded bar's padding and height
    (no vertical size jump on collapse — do not shrink `.ld-bar` padding in
    `.ld-collapsed`); the bar uses asymmetric padding `4px 3px 4px 6px` so
    the grip's visible right and top gaps match exactly. Position and

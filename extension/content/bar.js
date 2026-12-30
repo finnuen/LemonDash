@@ -31,9 +31,8 @@
 
   var CSS = [
     ':host{position:fixed;z-index:2147483647;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}',
-    '.ld-root{--ld-ink:#20202a;--ld-ink-deep:#17171f;--ld-line:#3a3a48;--ld-lav:#c9c3ff;--ld-lavsoft:#3a3560;--ld-onlav:#34343e;--ld-text:#eceae5;--ld-muted:#a5a3b3;--ld-faint:#777587;--ld-danger:#ff9c9c;width:min(520px,calc(100vw - 16px));color:var(--ld-text);display:flex;flex-direction:column;}',
+    '.ld-root{--ld-ink:#20202a;--ld-ink-deep:#17171f;--ld-line:#3a3a48;--ld-lav:#c9c3ff;--ld-lavsoft:#3a3560;--ld-onlav:#34343e;--ld-text:#eceae5;--ld-muted:#a5a3b3;--ld-faint:#777587;--ld-danger:#ff9c9c;position:relative;width:min(520px,calc(100vw - 16px));color:var(--ld-text);display:flex;flex-direction:column;}',
     '.ld-root.ld-collapsed{width:auto;}',
-    '.ld-root.ld-wide-open{width:min(520px,calc(100vw - 16px));}',
     '.ld-root.ld-collapsed .ld-bar{align-self:flex-end;}',
     '.ld-bar{display:flex;align-items:center;gap:4px;background:var(--ld-ink);border:1px solid var(--ld-line);border-radius:12px;padding:4px 3px 4px 6px;box-shadow:0 8px 26px rgba(0,0,0,.45);box-sizing:border-box;min-height:40px;}',
     '.ld-root.ld-collapsed .ld-collapsed-hide{display:none !important;}',
@@ -54,7 +53,7 @@
     '.ld-drag{flex:0 0 auto;width:26px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--ld-faint);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:8px;}',
     '.ld-drag:hover{color:var(--ld-muted);}',
     '.ld-drag:active{cursor:grabbing;}',
-    '.ld-dropdown,.ld-panel{background:var(--ld-ink);border:1px solid var(--ld-line);border-radius:12px;margin-top:6px;box-shadow:0 8px 26px rgba(0,0,0,.45);max-height:52vh;overflow:auto;padding:4px;scrollbar-gutter:stable;}',
+    '.ld-dropdown,.ld-panel{position:absolute;left:0;top:calc(100% + 6px);box-sizing:border-box;width:min(520px,calc(100vw - 16px));background:var(--ld-ink);border:1px solid var(--ld-line);border-radius:12px;box-shadow:0 8px 26px rgba(0,0,0,.45);max-height:52vh;overflow:auto;padding:4px;scrollbar-gutter:stable;}',
     '.ld-dropdown[hidden],.ld-panel[hidden]{display:none;}',
     '.ld-site-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:none;color:var(--ld-text);padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px;font-family:inherit;}',
     '.ld-site-row:hover,.ld-site-row:focus-visible{background:rgba(201,195,255,.10);outline:none;}',
@@ -235,6 +234,7 @@
     var y = 12;
     host.style.left = x + 'px';
     host.style.top = y + 'px';
+    positionSurfaces();
   }
 
   function applySavedPosition() {
@@ -246,6 +246,7 @@
     } else {
       placeDefault();
     }
+    positionSurfaces();
   }
 
   function persist() {
@@ -409,29 +410,39 @@
     });
   }
 
-  // While the panel/dropdown is open the root keeps its full width (the
-  // open surface drives it, not the bar row); the collapsed pill aligns to
-  // the root's right edge, so the grip stays fixed. Opening the first
-  // surface from a collapsed pill grows the root leftward from that same
-  // right edge; closing the last one shrinks it back the same way. Either
-  // way the host is shifted to keep the grip (root right edge) in place.
-  function syncWideOpen() {
-    var wasOpen = root.classList.contains('ld-wide-open');
-    var open = !panel.hidden || !dropdown.hidden;
-    if (liveBar.collapsed && wasOpen !== open) {
-      var oldRight = host.getBoundingClientRect().right;
-      root.classList.toggle('ld-wide-open', open);
-      var newWidth = host.getBoundingClientRect().width;
-      var topNow = parseFloat(host.style.top || '12');
-      var clamped = clampPosition(oldRight - newWidth, isFinite(topNow) ? topNow : 12);
-      liveBar.x = clamped.x;
-      liveBar.y = clamped.y;
-      host.style.left = clamped.x + 'px';
-      host.style.top = clamped.y + 'px';
-      persist();
-      return;
+  // Panels are overlays anchored to the bar, not part of its layout box, so
+  // opening or closing one never changes the bar's size or position. Only the
+  // overlay is fitted to the viewport (and flipped above the bar when there is
+  // more room there).
+  function positionSurface(surface) {
+    if (!surface || surface.hidden) return;
+    var rect = root.getBoundingClientRect();
+    var size = contentSize();
+    var margin = 4;
+    var gap = 6;
+    var width = Math.min(520, Math.max(120, size.w - margin * 2));
+    surface.style.width = width + 'px';
+    var left = rect.right - width;
+    left = Math.min(Math.max(left, margin), Math.max(margin, size.w - margin - width));
+    surface.style.left = (left - rect.left) + 'px';
+    var below = size.h - rect.bottom - gap - margin;
+    var above = rect.top - gap - margin;
+    var desired = Math.round(size.h * 0.52);
+    var openAbove = below < Math.min(desired, 160) && above > below;
+    var available = openAbove ? above : below;
+    surface.style.maxHeight = Math.max(40, Math.min(desired, available)) + 'px';
+    if (openAbove) {
+      surface.style.top = 'auto';
+      surface.style.bottom = (rect.height + gap) + 'px';
+    } else {
+      surface.style.bottom = 'auto';
+      surface.style.top = (rect.height + gap) + 'px';
     }
-    root.classList.toggle('ld-wide-open', open);
+  }
+
+  function positionSurfaces() {
+    positionSurface(dropdown);
+    positionSurface(panel);
   }
 
   function showDropdown() {
@@ -439,11 +450,11 @@
     hidePanel();
     renderDropdown();
     dropdown.hidden = false;
-    syncWideOpen();
+    positionSurface(dropdown);
   }
 
-  function hideDropdown() { dropdown.hidden = true; syncWideOpen(); }
-  function hidePanel() { panel.hidden = true; syncWideOpen(); }
+  function hideDropdown() { dropdown.hidden = true; }
+  function hidePanel() { panel.hidden = true; }
 
   function buildPills(container, value, onPick, small) {
     container.textContent = '';
@@ -645,6 +656,7 @@
     liveBar.y = clamped.y;
     host.style.left = clamped.x + 'px';
     host.style.top = clamped.y + 'px';
+    positionSurfaces();
     persist();
   });
 
@@ -654,7 +666,7 @@
       renderSiteList();
       renderAppear();
       panel.hidden = false;
-      syncWideOpen();
+      positionSurface(panel);
     } else {
       hidePanel();
     }
@@ -851,6 +863,7 @@
     liveBar.y = clamped.y;
     host.style.left = clamped.x + 'px';
     host.style.top = clamped.y + 'px';
+    positionSurfaces();
   }
   function endDrag() {
     if (!drag) return;

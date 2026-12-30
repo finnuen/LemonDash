@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LemonDash",
-  "version": "1.0",
+  "version": "1.1",
   "description": "A free-floating search bar on every page: filter your saved sites as you type, or search every site's titles at once.",
   "icons": {
     "16": "icons/icon-16.png",

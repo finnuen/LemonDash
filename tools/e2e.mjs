@@ -355,6 +355,13 @@ try {
   check('bar panel footer shows manifest version v' + EXPECTED_VERSION, defaultState.version === 'v' + EXPECTED_VERSION, JSON.stringify(defaultState));
   check('bar panel footer has Releases button', defaultState.releases === 'Releases', JSON.stringify(defaultState));
 
+  const barBeforeGear = await evalIn(page, `(() => {
+    const h = document.getElementById('lemondash-host');
+    const r = h.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  })()`);
+  const savedBeforeGear = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'] || null)`);
+
   await page.send('Page.bringToFront');
   await evalIn(page, `document.getElementById('lemondash-host').shadowRoot.querySelector('.ld-gear').click()`);
   await waitFor(() => evalIn(page, `(() => {
@@ -368,24 +375,32 @@ try {
     const meta = sr.querySelector('.ld-panel-meta');
     const pr = panel.getBoundingClientRect();
     const mr = meta.getBoundingClientRect();
+    const hr = h.getBoundingClientRect();
     return {
       open: !panel.hidden,
       pr: { left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom, width: pr.width },
       mr: { left: mr.left, right: mr.right, width: mr.width },
+      host: { left: hr.left, top: hr.top, width: hr.width, height: hr.height },
+      panelPosition: getComputedStyle(panel).position,
       vw: document.documentElement.clientWidth,
       vh: document.documentElement.clientHeight,
       versionVisible: sr.querySelector('.ld-version').getBoundingClientRect().width > 0,
       releaseVisible: sr.querySelector('.ld-release-link').getBoundingClientRect().width > 0,
       syncVisible: sr.querySelector('.ld-sync-file').getBoundingClientRect().width > 0,
-      wideOpen: sr.querySelector('.ld-root').classList.contains('ld-wide-open'),
       order: [...sr.querySelectorAll('.ld-addr-input')].map(i => i.value)
     };
   })()`);
-  check('bar gear opens panel from collapsed pill with footer controls visible',
-    panelInfo.open && panelInfo.versionVisible && panelInfo.releaseVisible && panelInfo.syncVisible && panelInfo.wideOpen &&
+  const savedWhileGearOpen = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'] || null)`);
+  check('bar gear opens panel as an overlay with footer controls visible',
+    panelInfo.open && panelInfo.versionVisible && panelInfo.releaseVisible && panelInfo.syncVisible &&
+    panelInfo.panelPosition === 'absolute' &&
     panelInfo.pr.left >= 0 && panelInfo.pr.right <= panelInfo.vw + 1 &&
+    panelInfo.pr.top >= 0 && panelInfo.pr.bottom <= panelInfo.vh + 1 &&
     panelInfo.mr.right <= panelInfo.pr.right + 1,
     JSON.stringify(panelInfo));
+  check('opening the gear leaves the collapsed bar and its saved position untouched',
+    JSON.stringify(panelInfo.host) === JSON.stringify(barBeforeGear) && savedBeforeGear === null && savedWhileGearOpen === null,
+    JSON.stringify({ barBeforeGear, host: panelInfo.host, savedBeforeGear, savedWhileGearOpen }));
   check('bar panel rows sorted Manga -> Anime -> Novel, A-Z inside type',
     JSON.stringify(panelInfo.order) === JSON.stringify(expectedUrls), JSON.stringify(panelInfo.order));
   const barFavicon = await waitFor(async () => {
@@ -402,15 +417,20 @@ try {
   await evalIn(page, `document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))`);
   await sleep(200);
   const closedState = await evalIn(page, `(() => {
-    const sr = document.getElementById('lemondash-host').shadowRoot;
+    const h = document.getElementById('lemondash-host');
+    const sr = h.shadowRoot;
+    const r = h.getBoundingClientRect();
     return {
       hidden: sr.querySelector('.ld-panel').hidden,
       collapsed: sr.querySelector('.ld-root').classList.contains('ld-collapsed'),
-      wideOpen: sr.querySelector('.ld-root').classList.contains('ld-wide-open')
+      host: { left: r.left, top: r.top, width: r.width, height: r.height }
     };
   })()`);
-  check('outside pointerdown closes bar panel and returns to collapsed pill',
-    closedState.hidden && closedState.collapsed && !closedState.wideOpen, JSON.stringify(closedState));
+  const savedAfterGearClose = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'] || null)`);
+  check('outside pointerdown closes bar panel without moving the collapsed pill',
+    closedState.hidden && closedState.collapsed &&
+    JSON.stringify(closedState.host) === JSON.stringify(barBeforeGear) && savedAfterGearClose === null,
+    JSON.stringify({ closedState, barBeforeGear, savedAfterGearClose }));
 
   const grip = await evalIn(page, `(() => {
     const h = document.getElementById('lemondash-host');
@@ -436,6 +456,70 @@ try {
   check('drag release persists per-site position in barBySite',
     savedBar && Math.abs(savedBar.x - midDrag.left) <= 1 && Math.abs(savedBar.y - midDrag.top) <= 1 && savedBar.collapsed === true,
     JSON.stringify({ savedBar, midDrag }));
+
+  // Gear on a collapsed bar near the bottom edge: the overlay flips above the
+  // bar, and neither opening nor closing it moves the bar or rewrites state.
+  const lowGrip = await evalIn(page, `(() => {
+    const sr = document.getElementById('lemondash-host').shadowRoot;
+    const r = sr.querySelector('.ld-drag').getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, vh: document.documentElement.clientHeight };
+  })()`);
+  await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: lowGrip.x, y: lowGrip.y, button: 'left', buttons: 1, clickCount: 1 });
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: lowGrip.x, y: lowGrip.vh - 8, button: 'left', buttons: 1 });
+  await sleep(100);
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: lowGrip.x, y: lowGrip.vh - 8, button: 'left', buttons: 0, clickCount: 1 });
+  await sleep(350);
+  const lowBar = await evalIn(page, `(() => {
+    const h = document.getElementById('lemondash-host');
+    const r = h.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  })()`);
+  const lowSaved = await waitFor(async () => {
+    const b = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'])`);
+    return b && Math.abs(b.y - lowBar.top) <= 1 ? b : null;
+  }, 3000, 150);
+  check('dragging near the bottom edge saves the bar there', !!lowSaved, JSON.stringify({ lowBar, lowSaved }));
+  await evalIn(page, `document.getElementById('lemondash-host').shadowRoot.querySelector('.ld-gear').click()`);
+  await sleep(250);
+  const lowOpen = await evalIn(page, `(() => {
+    const h = document.getElementById('lemondash-host');
+    const sr = h.shadowRoot;
+    const panel = sr.querySelector('.ld-panel');
+    const pr = panel.getBoundingClientRect();
+    const hr = h.getBoundingClientRect();
+    return {
+      open: !panel.hidden,
+      panel: { left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom },
+      host: { left: hr.left, top: hr.top, width: hr.width, height: hr.height },
+      vw: document.documentElement.clientWidth,
+      vh: document.documentElement.clientHeight
+    };
+  })()`);
+  const lowSavedOpen = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'])`);
+  check('gear near the bottom opens above the bar without moving it or rewriting state',
+    lowOpen.open && lowOpen.panel.left >= 0 && lowOpen.panel.right <= lowOpen.vw + 1 &&
+    lowOpen.panel.top >= 0 && lowOpen.panel.bottom <= lowOpen.vh + 1 &&
+    lowOpen.panel.bottom <= lowOpen.host.top + 1 &&
+    JSON.stringify(lowOpen.host) === JSON.stringify(lowBar) &&
+    JSON.stringify(lowSavedOpen) === JSON.stringify(lowSaved),
+    JSON.stringify({ lowOpen, lowBar, lowSaved, lowSavedOpen }));
+  await evalIn(page, `document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))`);
+  await sleep(250);
+  const lowClosed = await evalIn(page, `(() => {
+    const h = document.getElementById('lemondash-host');
+    const sr = h.shadowRoot;
+    const r = h.getBoundingClientRect();
+    return {
+      hidden: sr.querySelector('.ld-panel').hidden,
+      host: { left: r.left, top: r.top, width: r.width, height: r.height }
+    };
+  })()`);
+  const lowSavedClosed = await evalIn(results, `chrome.storage.local.get('lemondash.state.v1').then(r => r['lemondash.state.v1'].barBySite['127.0.0.1'])`);
+  check('closing the gear near the bottom leaves the bar and its saved position untouched',
+    lowClosed.hidden &&
+    JSON.stringify(lowClosed.host) === JSON.stringify(lowBar) &&
+    JSON.stringify(lowSavedClosed) === JSON.stringify(lowSaved),
+    JSON.stringify({ lowClosed, lowBar, lowSaved, lowSavedClosed }));
 
   // Expand and reload: explicit expanded state persists across reloads.
   await evalIn(page, `document.getElementById('lemondash-host').shadowRoot.querySelector('.ld-chevron').click()`);
