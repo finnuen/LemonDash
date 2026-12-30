@@ -1,0 +1,10 @@
+# Build output
+build/
+*.zip
+*.crx
+
+node_modules/
+.env
+RELEASENOTE.md
+.DS_Store
+Thumbs.db

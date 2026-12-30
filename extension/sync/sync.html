@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LemonDash sync file</title>
+  <link rel="stylesheet" href="sync.css">
+</head>
+<body>
+  <main class="ld-sync">
+    <header class="ld-sync-head">
+      <h1>LemonDash sync file</h1>
+      <span class="ld-sync-brand">A JSON file kept in step with LemonDash</span>
+    </header>
+
+    <section class="ld-card" id="unlinkedCard">
+      <p>Pick a <code>.json</code> file once. LemonDash writes every change into it, and edits you save in the file update LemonDash.</p>
+      <p class="ld-note">The file holds saved sites and their types, Appear on patterns, and every site's bar position and collapsed state. Everything stays on your machine; nothing is uploaded.</p>
+      <div class="ld-actions">
+        <button type="button" id="exportBtn" class="ld-btn">Export &amp; sync to file&hellip;</button>
+        <button type="button" id="openBtn" class="ld-btn-ghost">Open JSON &amp; sync&hellip;</button>
+      </div>
+    </section>
+
+    <section class="ld-card" id="linkedCard" hidden>
+      <div class="ld-file-row">
+        <span class="ld-file-label">File</span>
+        <span id="fileName" class="ld-file-name"></span>
+      </div>
+      <div class="ld-file-row">
+        <span class="ld-file-label">Status</span>
+        <span id="syncState" class="ld-sync-state"></span>
+      </div>
+      <div id="syncError" class="ld-error" hidden></div>
+      <p class="ld-note" id="lastSyncNote"></p>
+      <div class="ld-actions">
+        <button type="button" id="syncNowBtn" class="ld-btn">Sync now</button>
+        <button type="button" id="reconnectBtn" class="ld-btn-ghost" hidden>Reconnect file</button>
+        <button type="button" id="stopBtn" class="ld-btn-ghost ld-danger">Stop syncing</button>
+      </div>
+    </section>
+
+    <p id="pageError" class="ld-error" hidden></p>
+    <p class="ld-foot">If the file contains invalid JSON, LemonDash keeps its current data and shows what is wrong here.</p>
+  </main>
+
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/sync_schema.js"></script>
+  <script src="../shared/sync_file_store.js"></script>
+  <script src="sync.js"></script>
+</body>
+</html>

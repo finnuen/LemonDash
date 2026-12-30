@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LemonDash results</title>
+  <link rel="stylesheet" href="results.css">
+</head>
+<body>
+  <header class="ld-top">
+    <div class="ld-brand">LemonDash</div>
+    <form id="searchForm" class="ld-searchform" role="search">
+      <input id="queryInput" type="text" autocomplete="off" spellcheck="false"
+             placeholder="Search sites or titles" aria-label="Search sites or titles">
+      <button type="submit" aria-label="Search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><line x1="15.5" y1="15.5" x2="21" y2="21"></line></svg>
+      </button>
+      <button type="button" id="settingsBtn" class="ld-gear-btn" aria-expanded="false" aria-controls="settingsPanel" title="Settings" aria-label="Settings">&#9881;</button>
+    </form>
+
+    <section id="settingsPanel" class="ld-settings" hidden>
+      <div class="ld-appear">
+        <div class="ld-appear-head"><span>Appear on:</span><span class="ld-appear-hint">empty = every site</span></div>
+        <div id="appearChips" class="ld-appear-chips"></div>
+        <div class="ld-appear-add">
+          <input id="appearInput" type="text" autocomplete="off" spellcheck="false" placeholder="your.site or *.your.site" aria-label="Host pattern to appear on">
+          <button type="button" id="appearAddBtn" class="ld-btn-ghost">Add</button>
+        </div>
+        <div id="appearError" class="ld-appear-error"></div>
+      </div>
+      <h3>Saved sites</h3>
+      <form id="addForm" class="ld-add-row">
+        <input id="addUrl" type="text" autocomplete="off" placeholder="https://your.site/" aria-label="Site address">
+        <div id="addPills" class="ld-pills" role="radiogroup" aria-label="Site type"></div>
+        <button type="submit" class="ld-btn">Add site</button>
+      </form>
+      <div id="addError" class="ld-form-error"></div>
+      <div id="siteRows"></div>
+      <div class="ld-panel-footer">
+        <button type="button" id="syncFileBtn" class="ld-btn-ghost">Sync file&hellip;</button>
+        <button type="button" id="resetPosBtn" class="ld-btn-ghost">Reset bar position</button>
+        <button type="button" id="closeSettingsBtn" class="ld-btn-ghost">Close</button>
+        <span class="ld-panel-meta">
+          <span id="versionLabel" class="ld-version"></span>
+          <a class="ld-release-link" href="https://github.com/finnuen/LemonDash/releases/latest" target="_blank" rel="noopener">Releases</a>
+        </span>
+      </div>
+    </section>
+  </header>
+
+  <p id="statusLine" class="ld-status">Searching sites&hellip;</p>
+  <div id="progressList" class="ld-progress"></div>
+
+  <main id="resultsMain">
+    <div id="resultsSections"></div>
+
+    <section id="failuresSection" hidden>
+      <h2>Couldn&rsquo;t search</h2>
+      <div id="failuresList"></div>
+    </section>
+
+    <p id="emptyNote" class="ld-empty" hidden></p>
+  </main>
+
+  <footer class="ld-foot">
+    Results come from searching each saved site&rsquo;s own search page, in a live tab
+    when the site&rsquo;s search needs JavaScript. Sites that still cannot be searched
+    land under &ldquo;Couldn&rsquo;t search&rdquo; with the reasons.
+  </footer>
+
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/title_detect.js"></script>
+  <script src="../shared/search_discovery.js"></script>
+  <script src="results.js"></script>
+</body>
+</html>
